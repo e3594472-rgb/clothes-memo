@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Clothes Memory — 1 Player</title>
+
+<style>
+:root{
+  /* Светлая тема (как в оригинале) */
+  --bg:#f6f8ff;
+  --card:#ffffff;
+  --accent:#6c63ff;
+  --card-bg:#ffffff;
+  --text:#333333;
+  --shadow:0 8px 20px rgba(0,0,0,.12);
+  --radius:16px;
+}
+
+*{
+  box-sizing:border-box;
+  font-family: "Segoe UI", sans-serif;
+  color: var(--text);
+}
+
+body{
+  margin:0;
+  background:var(--bg);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  min-height:100vh;
+}
+
+h1{
+  margin:20px 0 5px;
+  color:var(--accent);
+}
+
+.subtitle{
+  margin-bottom:15px;
+  font-weight:500;
+  opacity:.8;
+}
+
+.topbar{
+  display:flex;
+  gap:30px;
+  align-items:center;
+  margin-bottom:15px;
+  font-weight:600;
+}
+
+.score{
+  padding:8px 25px;
+  border-radius:12px;
+  background:white;
+  box-shadow:var(--shadow);
+  font-size: 1.2rem;
+}
+
+.turn{
+  padding:8px 25px;
+  border-radius:12px;
+  background:var(--accent);
+  color:white;
+  box-shadow:var(--shadow);
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(4, minmax(70px,120px));
+  gap:15px;
+  margin:10px;
+}
+
+.card{
+  width:100%;
+  aspect-ratio:1/1;
+  perspective:1000px;
+  cursor:pointer;
+}
+
+.card-inner{
+  position:relative;
+  width:100%;
+  height:100%;
+  transition:transform 0.6s;
+  transform-style:preserve-3d;
+}
+
+.card.flipped .card-inner{
+  transform:rotateY(180deg);
+}
+
+.card-front, .card-back{
+  position:absolute;
+  width:100%;
+  height:100%;
+  border-radius:var(--radius);
+  backface-visibility:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-shadow:var(--shadow);
+}
+
+.card-back{
+  background:#dfe3ff;
+  font-size: 2.5rem;
+  font-weight: bold;
+  color: var(--accent);
+}
+
+.card-front{
+  background:var(--card);
+  transform:rotateY(180deg);
+  padding:10px;
+}
+
+.card img{
+  width:85%;
+  height:85%;
+  object-fit:contain;
+  border-radius: 8px;
+}
+
+.footer{
+  margin-top:20px;
+  display:flex;
+  gap:15px;
+  flex-wrap:wrap;
+  justify-content:center;
+}
+
+button{
+  padding:10px 25px;
+  border:none;
+  border-radius:12px;
+  background:var(--accent);
+  color:white;
+  font-weight:600;
+  cursor:pointer;
+  box-shadow:var(--shadow);
+  transition:.2s;
+  font-size: 1rem;
+}
+
+button:hover{
+  transform:scale(1.05);
+  background:#7b6ef0;
+}
+
+.modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.5);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  visibility:hidden;
+  opacity:0;
+  transition:.3s;
+}
+
+.modal.active{
+  visibility:visible;
+  opacity:1;
+}
+
+.modal-content{
+  background:white;
+  padding:30px;
+  border-radius:20px;
+  max-width:400px;
+  text-align:center;
+  box-shadow:var(--shadow);
+}
+
+.modal-content h2, .modal-content h3{
+  color: var(--accent);
+  margin-top: 0;
+}
+
+.quiz-options{
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+  margin: 20px 0;
+}
+
+.quiz-options button{
+  min-width: 80px;
+  font-size: 1.2rem;
+  padding: 12px 25px;
+}
+
+@media(max-width:500px){
+  .grid{gap:10px;}
+  .quiz-options{
+    flex-direction: column;
+    align-items: center;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<h1>👕 Clothes Memory</h1>
+<div class="subtitle">Match pairs, answer the quiz to score!</div>
+
+<div class="topbar" aria-live="polite">
+  <div class="score">Score: <span id="score">0</span></div>
+  <div class="turn">Pairs: <span id="pairs">0</span>/8</div>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="footer">
+  <button onclick="newGame()">🔄 New Game</button>
+  <button onclick="openHelp()">❓ Help</button>
+</div>
+
+<!-- Quiz Modal -->
+<div class="modal" id="quizModal">
+  <div class="modal-content">
+    <h3 id="quizQuestion"></h3>
+    <div class="quiz-options">
+      <button onclick="answerQuiz('is')">IS</button>
+      <button onclick="answerQuiz('are')">ARE</button>
+    </div>
+  </div>
+</div>
+
+<!-- Winner Modal -->
+<div class="modal" id="winnerModal">
+  <div class="modal-content">
+    <h2 id="winnerText"></h2>
+    <p>You matched all 8 pairs!</p>
+    <button onclick="closeModal('winnerModal')">🎉 Cool!</button>
+  </div>
+</div>
+
+<!-- Help Modal -->
+<div class="modal" id="helpModal">
+  <div class="modal-content">
+    <h3>🎮 How to Play</h3>
+    <p>1. Flip two cards</p>
+    <p>2. If they match, answer is/are correctly</p>
+    <p>3. Get 1 point and continue</p>
+    <p>4. Wrong answer? Cards flip back!</p>
+    <br>
+    <p><strong>Try to match all 8 pairs!</strong></p>
+    <button onclick="closeModal('helpModal')">Got it!</button>
+  </div>
+</div>
+
+<script>
+const clothes = [
+  "coat","dress","hat","shirt","shoes","skirt","trousers","jacket"
+];
+
+const images = {
+  coat: "https://i.postimg.cc/VL8tXz1D/64db526c67e79d5c4bf486300ca35c06.jpg",
+  dress: "https://i.postimg.cc/GhkMZ6Y9/156959155a58b245ef280cc1242284de.jpg",
+  hat: "https://i.postimg.cc/htvd9dSv/863803-l.jpg",
+  shirt: "https://i.postimg.cc/ncRschqK/1013630290.jpg",
+  shoes: "https://i.postimg.cc/SQ5FS0Jc/s-l1600.jpg",
+  skirt: "https://i.postimg.cc/RCn9nVrR/9hq.jpg",
+  trousers: "https://i.postimg.cc/Pf8h8rG6/c98bb8d7c033b63786e715c6b1d5330c.jpg",
+  jacket: "https://i.postimg.cc/RCn9nVrX/i.jpg"
+};
+
+let cards = [];
+let flipped = [];
+let matched = 0;
+let score = 0;
+let currentAnswer = "";
+let canFlip = true;
+
+// 8 старых + 4 новых (без this sweater yours) = 12
+const quizzes = [
+  // Оригинальные 14, но мы возьмем самые лучшие
+  {q:"__ this your coat?",a:"is"},
+  {q:"My trainers __ yellow.",a:"are"},
+  {q:"This __ a new suit.",a:"is"},
+  {q:"The high heels __ black.",a:"are"},
+  {q:"That __ my hat.",a:"is"},
+  {q:"These shoes __ dirty.",a:"are"},
+  {q:"It __ a warm jacket.",a:"is"},
+  {q:"Those trousers __ blue.",a:"are"},
+  {q:"This dress __ beautiful.",a:"is"},
+  {q:"The socks __ clean.",a:"are"},
+  
+  // 4 новых (без this sweater yours)
+  {q:"__ your coat expensive?",a:"is"},
+  {q:"These jeans __ too tight.",a:"are"},
+  {q:"My socks __ in the drawer.",a:"are"},
+  {q:"That scarf __ very warm.",a:"is"}
+];
+
+function shuffle(array){
+  return array.sort(()=>Math.random()-0.5);
+}
+
+function createBoard(){
+  const grid = document.getElementById("grid");
+  grid.innerHTML="";
+  cards=[];
+  flipped=[];
+  matched=0;
+  canFlip = true;
+  
+  updatePairs();
+
+  let items = shuffle([...clothes,...clothes]);
+
+  items.forEach((item,i)=>{
+    const card = document.createElement("div");
+    card.className="card";
+    card.dataset.name=item;
+    card.innerHTML=`
+      <div class="card-inner">
+        <div class="card-back">?</div>
+        <div class="card-front">
+          <img src="${images[item]}" alt="${item}" loading="lazy">
+        </div>
+      </div>`;
+    card.onclick=()=>flipCard(card);
+    grid.appendChild(card);
+    cards.push(card);
+  });
+}
+
+function flipCard(card){
+  if(!canFlip) return;
+  if(flipped.length<2 && !card.classList.contains("flipped")){
+    card.classList.add("flipped");
+    flipped.push(card);
+
+    if(flipped.length===2){
+      canFlip = false;
+      setTimeout(checkMatch,800);
+    }
+  }
+}
+
+function checkMatch(){
+  if(flipped[0].dataset.name===flipped[1].dataset.name){
+    matched++;
+    updatePairs();
+    showQuiz();
+  }else{
+    flipped.forEach(c=>c.classList.remove("flipped"));
+    flipped=[];
+    canFlip = true;
+  }
+}
+
+function showQuiz(){
+  const q = quizzes[Math.floor(Math.random()*quizzes.length)];
+  currentAnswer=q.a;
+  document.getElementById("quizQuestion").textContent=q.q;
+  openModal("quizModal");
+}
+
+function answerQuiz(ans){
+  closeModal("quizModal");
+  
+  if(ans===currentAnswer){
+    score++;
+    updateScores();
+  }else{
+    flipped.forEach(c=>c.classList.remove("flipped"));
+  }
+  
+  flipped=[];
+  canFlip = true;
+  
+  if(matched===8){
+    showWinner();
+  }
+}
+
+function updateScores(){
+  document.getElementById("score").textContent=score;
+}
+
+function updatePairs(){
+  document.getElementById("pairs").textContent=matched;
+}
+
+function showWinner(){
+  let text = score === 8 ? "🏆 PERFECT! 🏆" : "🎉 Game Complete! 🎉";
+  document.getElementById("winnerText").textContent=text;
+  openModal("winnerModal");
+}
+
+function openModal(id){document.getElementById(id).classList.add("active");}
+function closeModal(id){
+  document.getElementById(id).classList.remove("active");
+}
+
+function newGame(){
+  score=0;
+  matched=0;
+  canFlip=true;
+  updateScores();
+  updatePairs();
+  createBoard();
+  
+  closeModal("quizModal");
+  closeModal("winnerModal");
+  closeModal("helpModal");
+}
+
+function openHelp(){openModal("helpModal");}
+
+document.addEventListener("keydown",(e)=>{
+  if(e.key==="Escape"){
+    closeModal("quizModal");
+    closeModal("winnerModal");
+    closeModal("helpModal");
+  }
+});
+
+newGame();
+</script>
+
+</body>
+</html>
